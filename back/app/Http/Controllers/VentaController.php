@@ -230,6 +230,19 @@ class VentaController extends Controller
                 $items[] = [$product, $quantity, $salePrice, $lineSubtotal];
             }
 
+            // No se vende sin stock: el mismo producto puede venir en varias líneas.
+            $requestedByProduct = [];
+            foreach ($items as [$product, $quantity]) {
+                $requestedByProduct[$product->id] = ($requestedByProduct[$product->id] ?? 0) + $quantity;
+            }
+            foreach ($items as [$product]) {
+                $requested = round($requestedByProduct[$product->id], 3);
+                $stock = round(max(0, (float) $product->stock_inicial), 3);
+                abort_if($requested > $stock + 0.0001, 422, $stock <= 0
+                    ? "{$product->nombre} no tiene stock disponible"
+                    : "{$product->nombre}: stock insuficiente (disponible {$stock} {$product->unidad}, solicitado {$requested})");
+            }
+
             $discount = round((float) ($data['descuento'] ?? 0), 2);
             abort_if($discount > $subtotal, 422, 'El descuento no puede superar el subtotal');
             $total = round($subtotal - $discount, 2);
@@ -483,6 +496,34 @@ class VentaController extends Controller
         return response()->json([
             'venta' => $venta->fresh(),
             'mensaje' => "La venta {$venta->numero} ahora es un RECIBO",
+        ]);
+    }
+
+    /**
+     * Deja como recibo normal un recibo que conservó el CI/NIT del cliente, para
+     * que deje de figurar entre los "recibos facturables". Sólo se borra el
+     * documento de la venta: el monto, el stock y el cliente no cambian.
+     */
+    public function keepAsReceipt(Request $request, Venta $venta)
+    {
+        $this->authorizeAction($request, 'Cambiar Factura a Recibo');
+        abort_unless($venta->tipo_comprobante === 'RECIBO', 422, 'La venta no es un recibo');
+        abort_if($venta->estado !== 'COMPLETADA', 422, 'La venta está anulada');
+        abort_if((bool) $venta->cuf, 422, 'La venta ya tiene una factura emitida en Impuestos');
+
+        $documentoAnterior = $venta->numero_documento;
+        $venta->update(['numero_documento' => '0']);
+
+        error_log('[VENTA][RECIBO] Recibo quitado de facturables: '.json_encode([
+            'venta_id' => $venta->id,
+            'numero' => $venta->numero,
+            'documento_anterior' => $documentoAnterior,
+            'usuario_id' => $request->user()?->id,
+        ], JSON_UNESCAPED_UNICODE));
+
+        return response()->json([
+            'venta' => $venta->fresh(),
+            'mensaje' => "La venta {$venta->numero} quedó como RECIBO normal",
         ]);
     }
 

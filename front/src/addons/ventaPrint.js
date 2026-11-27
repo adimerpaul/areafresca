@@ -119,7 +119,7 @@ export async function printSale (sale) {
     const qrDataUrl = await QRCode.toDataURL(qrUrl(sale, company), { width: 320, margin: 1, errorCorrectionLevel: 'M' })
     markup = invoiceMarkup(sale, company, qrDataUrl)
   } else {
-    markup = receiptMarkup(sale, company, company.logo_url || `${window.location.origin}/bean-logo.svg`)
+    markup = receiptMarkup(sale, company, company.logo_url)
   }
 
   const element = document.createElement('div')

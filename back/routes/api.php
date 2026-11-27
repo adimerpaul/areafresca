@@ -66,6 +66,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/ventas/{venta}', [VentaController::class, 'show']);
     Route::put('/ventas/{venta}/anular', [VentaController::class, 'cancel']);
     Route::put('/ventas/{venta}/convertir-recibo', [VentaController::class, 'convertToReceipt']);
+    Route::put('/ventas/{venta}/dejar-recibo', [VentaController::class, 'keepAsReceipt']);
     Route::put('/ventas/{venta}/corregir-factura', [VentaController::class, 'fixAndResend']);
     Route::put('/ventas/{venta}/reemitir-factura', [VentaController::class, 'reissue']);
 

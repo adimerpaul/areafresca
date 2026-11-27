@@ -17,7 +17,7 @@ class ElectronicInvoiceMail extends Mailable
 
     public function __construct(
         public Venta $sale,
-        private string $pdfPath,
+        private string $pdfData,
         private string $xmlPath,
     ) {}
 
@@ -34,7 +34,7 @@ class ElectronicInvoiceMail extends Mailable
     public function attachments(): array
     {
         return [
-            Attachment::fromData(fn () => Storage::disk('local')->get($this->pdfPath), "Factura_{$this->sale->id}.pdf")
+            Attachment::fromData(fn () => $this->pdfData, "Factura_{$this->sale->id}.pdf")
                 ->withMime('application/pdf'),
             Attachment::fromData(fn () => Storage::disk('local')->get($this->xmlPath), "Factura_{$this->sale->id}.xml")
                 ->withMime('application/xml'),

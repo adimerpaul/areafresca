@@ -20,6 +20,7 @@ class ConfiguracionController extends Controller
             'nit' => ['nullable', 'string', 'max:50'],
             'direccion' => ['nullable', 'string', 'max:255'],
             'telefono' => ['nullable', 'string', 'max:80'],
+            'descuento_temporada' => ['sometimes', 'boolean'],
         ]);
         $config = Configuracion::firstOrCreate([], ['nombre_empresa' => 'Area Fresca']);
         $config->update($data);
