@@ -7,12 +7,12 @@ use App\Models\SiatEventoSignificativo;
 use App\Models\SiatToken;
 use App\Models\Venta;
 use App\Services\InvoiceDeliveryService;
+use Carbon\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Storage;
 use PharData;
 use RuntimeException;
 use SoapClient;
-use Carbon\Carbon;
 
 class SignificantEventService
 {
@@ -37,7 +37,9 @@ class SignificantEventService
             ->where('estado_siat', 'PENDIENTE_EVENTO')
             ->whereNotNull('xml_path')
             ->find($saleId);
-        if (! $sale) throw new RuntimeException('La factura ya fue enviada o no está preparada para un evento significativo');
+        if (! $sale) {
+            throw new RuntimeException('La factura ya fue enviada o no está preparada para un evento significativo');
+        }
 
         $start = Carbon::parse($sale->fecha_emision_siat)->setMicrosecond(0);
         $end = $start->copy()->addSecond();
@@ -65,7 +67,6 @@ class SignificantEventService
             foreach ($sales as $sale) {
                 $sale->update(['estado_siat' => 'VALIDADA', 'online' => true, 'codigo_recepcion' => $receptionCode, 'siat_mensaje' => $validation]);
                 try {
-                    $this->delivery->generatePdf($sale->fresh());
                     $this->delivery->send($sale->fresh());
                 } catch (\Throwable $mailError) {
                     $sale->update(['email_error' => $mailError->getMessage()]);
@@ -95,20 +96,29 @@ class SignificantEventService
         if (! ($response->transaccion ?? false) || empty($response->codigoRecepcionEventoSignificativo)) {
             throw new RuntimeException($this->message($response, 'SIAT rechazó el evento significativo'));
         }
+
         return (string) $response->codigoRecepcionEventoSignificativo;
     }
 
     private function sendPackage(SiatEventoSignificativo $event, Collection $sales, string $cuis): string
     {
         $directory = storage_path('app/private/impuestos/paquetes');
-        if (! is_dir($directory)) mkdir($directory, 0755, true);
+        if (! is_dir($directory)) {
+            mkdir($directory, 0755, true);
+        }
         $tarPath = $directory."/evento_{$event->id}.tar";
         $gzPath = $tarPath.'.gz';
-        foreach ([$tarPath, $gzPath] as $path) if (is_file($path)) unlink($path);
+        foreach ([$tarPath, $gzPath] as $path) {
+            if (is_file($path)) {
+                unlink($path);
+            }
+        }
         $archive = new PharData($tarPath);
         foreach ($sales as $sale) {
             $xmlPath = Storage::disk('local')->path($sale->xml_path);
-            if (! is_file($xmlPath)) throw new RuntimeException("No se encontró el XML de la venta {$sale->id}");
+            if (! is_file($xmlPath)) {
+                throw new RuntimeException("No se encontró el XML de la venta {$sale->id}");
+            }
             $archive->addFile($xmlPath, "{$sale->id}.xml");
         }
         $archive->compress(\Phar::GZ);
@@ -122,7 +132,10 @@ class SignificantEventService
             ]),
         ])->RespuestaServicioFacturacion;
         error_log('[SIAT][EVENTO] Recepción paquete: '.json_encode($response, JSON_UNESCAPED_UNICODE));
-        if (empty($response->codigoRecepcion)) throw new RuntimeException($this->message($response, 'SIAT no recibió el paquete'));
+        if (empty($response->codigoRecepcion)) {
+            throw new RuntimeException($this->message($response, 'SIAT no recibió el paquete'));
+        }
+
         return (string) $response->codigoRecepcion;
     }
 
@@ -130,7 +143,9 @@ class SignificantEventService
     {
         $client = $this->soap('ServicioFacturacionCompraVenta');
         for ($attempt = 1; $attempt <= 10; $attempt++) {
-            if ($attempt > 1) sleep(1);
+            if ($attempt > 1) {
+                sleep(1);
+            }
             $response = $client->validacionRecepcionPaqueteFactura([
                 'SolicitudServicioValidacionRecepcionPaquete' => array_merge($this->invoiceRequest($cuis, $cufd), ['codigoRecepcion' => $reception]),
             ])->RespuestaServicioFacturacion;
@@ -145,6 +160,7 @@ class SignificantEventService
     private function soap(string $service): SoapClient
     {
         $token = SiatToken::where('vence_en', '>', now())->latest()->firstOrFail();
+
         return new SoapClient(config('siat.base_url').$service.'?wsdl', [
             'stream_context' => stream_context_create(['http' => ['header' => 'apikey: TokenApi '.$token->token_cifrado]]),
             'cache_wsdl' => WSDL_CACHE_NONE, 'compression' => SOAP_COMPRESSION_ACCEPT | SOAP_COMPRESSION_GZIP | SOAP_COMPRESSION_DEFLATE,
@@ -166,6 +182,7 @@ class SignificantEventService
     {
         $messages = $response->mensajesList ?? null;
         $items = is_array($messages) ? $messages : ($messages ? [$messages] : []);
+
         return implode('; ', array_filter(array_map(fn ($item) => $item->descripcion ?? null, $items))) ?: ((string) ($response->codigoDescripcion ?? $fallback));
     }
 }

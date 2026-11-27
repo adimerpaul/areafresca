@@ -9,7 +9,6 @@ use Illuminate\Mail\Mailables\Attachment;
 use Illuminate\Mail\Mailables\Content;
 use Illuminate\Mail\Mailables\Envelope;
 use Illuminate\Queue\SerializesModels;
-use Illuminate\Support\Facades\Storage;
 
 class CancelledInvoiceMail extends Mailable
 {
@@ -18,7 +17,7 @@ class CancelledInvoiceMail extends Mailable
     public function __construct(
         public Venta $sale,
         public ?string $reason,
-        private string $pdfPath,
+        private string $pdfData,
     ) {}
 
     public function envelope(): Envelope
@@ -34,7 +33,7 @@ class CancelledInvoiceMail extends Mailable
     public function attachments(): array
     {
         return [
-            Attachment::fromData(fn () => Storage::disk('local')->get($this->pdfPath), "Factura_{$this->sale->id}_ANULADA.pdf")
+            Attachment::fromData(fn () => $this->pdfData, "Factura_{$this->sale->id}_ANULADA.pdf")
                 ->withMime('application/pdf'),
         ];
     }

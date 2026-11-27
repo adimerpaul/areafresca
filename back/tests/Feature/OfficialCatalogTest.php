@@ -20,8 +20,9 @@ class OfficialCatalogTest extends TestCase
         $this->assertSame(664, $priceList);
         $this->assertSame(366, $stocked);
 
-        // Los 664 de la lista de precios más los 4 del inventario del 05-08 que no figuran en ella.
-        $this->assertSame(668, Producto::count());
+        // Los 664 de la lista de precios, los 4 del inventario del 05-08 que no figuran en ella
+        // y los 50 que sólo existen en la corrección de inventario del 26-11.
+        $this->assertSame(718, Producto::count());
         $this->assertSame(0, Producto::where('codigo', 'like', 'BEAN-%')->count());
         $this->assertSame(0, Producto::whereNull('categoria_id')->count());
     }
@@ -32,7 +33,8 @@ class OfficialCatalogTest extends TestCase
         $product = Producto::where('codigo', '078895710922')->firstOrFail();
 
         $this->assertSame('ACEITE DE AJONJOLI PURO 207 ML', $product->nombre);
-        $this->assertSame(0.0, (float) $product->stock_inicial);
+        // La corrección de inventario del 26-11 le da saldo 6.
+        $this->assertSame(6.0, (float) $product->stock_inicial);
         $this->assertSame(128.70, (float) $product->precio_1);
         $this->assertSame(128.70, (float) $product->precio_venta);
         $this->assertSame(0, Producto::onlyTrashed()->count());
@@ -42,8 +44,9 @@ class OfficialCatalogTest extends TestCase
     {
         $product = Producto::where('codigo', '7792070000938')->firstOrFail();
 
-        $this->assertSame(4.0, (float) $product->stock_inicial);
-        $this->assertSame(25.83, (float) $product->precio_compra);
+        // Saldo y costo de la corrección de inventario del 26-11.
+        $this->assertSame(0.0, (float) $product->stock_inicial);
+        $this->assertSame(25.75, (float) $product->precio_compra);
         $this->assertSame(34.10, (float) $product->precio_1);
         $this->assertSame(33.30, (float) $product->precio_2);
         $this->assertSame(32.60, (float) $product->precio_3);

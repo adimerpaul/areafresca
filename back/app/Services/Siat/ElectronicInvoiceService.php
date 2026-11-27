@@ -370,8 +370,8 @@ class ElectronicInvoiceService
     private function deliverToCustomer(Venta $sale): void
     {
         try {
-            $this->delivery->generatePdf($sale);
-            $this->delivery->send($sale->fresh());
+            // send() arma el PDF solo si la venta tiene correo al cual mandarlo.
+            $this->delivery->send($sale);
         } catch (\Throwable $exception) {
             $sale->update(['email_error' => $exception->getMessage()]);
             $this->log('ERROR correo de factura', [

@@ -2,8 +2,8 @@
 
 namespace App\Services;
 
-use App\Mail\ElectronicInvoiceMail;
 use App\Mail\CancelledInvoiceMail;
+use App\Mail\ElectronicInvoiceMail;
 use App\Models\Configuracion;
 use App\Models\Venta;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -16,7 +16,11 @@ use RuntimeException;
 
 class InvoiceDeliveryService
 {
-    public function generatePdf(Venta $sale): string
+    /**
+     * Arma el PDF en memoria: solo se usa como adjunto del correo y no se guarda
+     * en disco, porque la representación gráfica se reconstruye de la venta.
+     */
+    public function renderPdf(Venta $sale): string
     {
         $sale->loadMissing(['detalles', 'cliente', 'usuario:id,name,username']);
         $company = Configuracion::firstOrFail();
@@ -27,20 +31,19 @@ class InvoiceDeliveryService
             't' => 2,
         ]);
         $qr = new Builder(
-            writer: new PngWriter(),
+            writer: new PngWriter,
             data: $queryUrl,
             errorCorrectionLevel: ErrorCorrectionLevel::High,
             size: 260,
             margin: 4,
         );
         $qrDataUri = $qr->build()->getDataUri();
-        $pdf = Pdf::loadView('facturas.electronica', compact('sale', 'company', 'qrDataUri'))
-            ->setPaper([0, 0, 226.77, 841.89]);
-        $path = "impuestos/facturas/{$sale->id}.pdf";
-        Storage::disk('local')->put($path, $pdf->output());
-        $sale->update(['pdf_path' => $path]);
 
-        return $path;
+        return Pdf::loadView('facturas.electronica', compact('sale', 'company', 'qrDataUri'))
+            ->setPaper([0, 0, 226.77, 841.89])
+            // Sin subsetting dompdf incrusta DejaVu Sans completa (~880 KB por factura).
+            ->setOption('enable_font_subsetting', true)
+            ->output();
     }
 
     public function send(Venta $sale): bool
@@ -52,11 +55,7 @@ class InvoiceDeliveryService
         if (! $sale->xml_path || ! Storage::disk('local')->exists($sale->xml_path)) {
             throw new RuntimeException('No se encontró el XML para enviar al cliente');
         }
-        $pdfPath = $sale->pdf_path && Storage::disk('local')->exists($sale->pdf_path)
-            ? $sale->pdf_path
-            : $this->generatePdf($sale);
-
-        Mail::to($email)->send(new ElectronicInvoiceMail($sale, $pdfPath, $sale->xml_path));
+        Mail::to($email)->send(new ElectronicInvoiceMail($sale, $this->renderPdf($sale), $sale->xml_path));
         $sale->update(['email_enviado_en' => now(), 'email_error' => null]);
         error_log('[CORREO][FACTURA] Enviado: '.json_encode(['venta_id' => $sale->id, 'destinatario' => $email], JSON_UNESCAPED_UNICODE));
 
@@ -72,8 +71,7 @@ class InvoiceDeliveryService
         }
 
         // Se vuelve a generar para que el adjunto incluya la marca ANULADA.
-        $pdfPath = $this->generatePdf($sale);
-        Mail::to($email)->send(new CancelledInvoiceMail($sale->fresh(['detalles', 'cliente', 'usuario']), $reason, $pdfPath));
+        Mail::to($email)->send(new CancelledInvoiceMail($sale->fresh(['detalles', 'cliente', 'usuario']), $reason, $this->renderPdf($sale)));
         $sale->update(['email_enviado_en' => now(), 'email_error' => null]);
         error_log('[CORREO][ANULACION] Enviado: '.json_encode(['venta_id' => $sale->id, 'destinatario' => $email, 'motivo' => $reason], JSON_UNESCAPED_UNICODE));
 

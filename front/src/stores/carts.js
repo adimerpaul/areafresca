@@ -3,7 +3,7 @@ import { defineStore, acceptHMRUpdate } from 'pinia'
 export const CARRITOS = 5
 export const CARTS_STORAGE_KEY = 'carritosAreaFresca'
 
-const nuevaVenta = () => ({items:[],descuento:0,observacion:'',tipo_pago:'EFECTIVO',monto_efectivo:0,monto_qr:0,tipo_documento:'CI',numero_documento:'0',complemento:'',cliente_nombre:'',cliente_email:'',cliente_telefono:'',cliente_direccion:''})
+const nuevaVenta = () => ({items:[],descuento:0,descuento_porcentaje:0,observacion:'',tipo_pago:'EFECTIVO',monto_efectivo:0,monto_qr:0,tipo_documento:'CI',numero_documento:'0',complemento:'',cliente_nombre:'',cliente_email:'',cliente_telefono:'',cliente_direccion:''})
 const nuevaCompra = () => ({items:[],proveedor:null,numero_factura:'',comentario:'',tipo_pago:'EFECTIVO',monto_efectivo:0,monto_qr:0})
 const subtotal = venta => (venta?.items||[]).reduce((sum,item)=>sum+Number(item.precio_venta||0)*Number(item.cantidad||0),0)
 
